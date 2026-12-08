@@ -1,6 +1,6 @@
 # LegacyWindows
 
-[![CI](https://github.com/BegdeBekir/LegacyWindows/actions/workflows/ci.yml/badge.svg)](https://github.com/BegdeBekir/LegacyWindows/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/python-3.9%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+[![CI](https://github.com/BegdeBekir/LegacyWindows/actions/workflows/ci.yml/badge.svg)](https://github.com/BegdeBekir/LegacyWindows/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
 **Find end-of-life Windows hosts, SMBv1 and MS17-010 without credentials — from the NTLM handshake over SMB, RDP and WinRM.**
 
@@ -37,7 +37,7 @@ with mainstream, extended and ESU end dates. Samba hosts (which report a fixed N
 
 ## Install
 
-Python 3.9 or newer.
+Python 3.10 or newer.
 
 ```bash
 pip install git+https://github.com/BegdeBekir/LegacyWindows
@@ -140,6 +140,7 @@ One tool per step of an internal network penetration test. Each one does one job
 | 1 | [HostSweep](https://github.com/BegdeBekir/HostSweep) | Live hosts, NetBIOS names, domain controllers, MAC vendors |
 | 2 | [PortProbe](https://github.com/BegdeBekir/PortProbe) | Open TCP/UDP ports with service, product and version |
 | 4 | **LegacyWindows** | End-of-life Windows (2000 … 2012 R2, old 10/11), SMBv1, MS17-010 |
+| 5 | [VersionHunter](https://github.com/BegdeBekir/VersionHunter) | End-of-life software and versions with known critical CVEs |
 
 ## License
 
