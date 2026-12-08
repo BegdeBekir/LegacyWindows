@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "legacywindows"
+version = "1.0.0"
+description = "Find end-of-life Windows hosts, SMBv1 and MS17-010 without credentials — from the NTLM handshake over SMB, RDP and WinRM."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "BegdeBekir"}]
+keywords = ["pentest", "security", "network", "windows", "end-of-life", "smb1", "ms17-010", "ntlm"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Topic :: Security",
+    "Topic :: System :: Networking",
+]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://github.com/BegdeBekir/LegacyWindows"
+Issues = "https://github.com/BegdeBekir/LegacyWindows/issues"
+
+[project.scripts]
+legacywindows = "legacywindows.cli:main"
+
+[tool.setuptools]
+packages = ["legacywindows"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
