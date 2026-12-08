@@ -141,6 +141,7 @@ One tool per step of an internal network penetration test. Each one does one job
 | 2 | [PortProbe](https://github.com/BegdeBekir/PortProbe) | Open TCP/UDP ports with service, product and version |
 | 4 | **LegacyWindows** | End-of-life Windows (2000 … 2012 R2, old 10/11), SMBv1, MS17-010 |
 | 5 | [VersionHunter](https://github.com/BegdeBekir/VersionHunter) | End-of-life software and versions with known critical CVEs |
+| 6 | [SMBAudit](https://github.com/BegdeBekir/SMBAudit) | SMB signing, SMB1, null sessions, guest access, readable / writable shares |
 
 ## License
 

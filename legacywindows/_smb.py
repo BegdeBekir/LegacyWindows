@@ -14,6 +14,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Optional
 
+from . import _aes as aes
 from . import _ntlm as ntlm
 
 # --------------------------------------------------------------------------- constants
@@ -134,6 +135,7 @@ class SMB2:
         self.sign = False
         self.challenge: Optional[ntlm.Challenge] = None
         self.session_flags = 0
+        self.preauth = b"\x00" * 64  # SMB 3.1.1 pre-authentication integrity hash (SHA-512 chain)
 
     def __enter__(self) -> "SMB2":
         return self
@@ -157,8 +159,12 @@ class SMB2:
         pkt = bytearray(self._header(cmd, tree_id) + body)
         if self.sign and self.signing_key:
             pkt[16:20] = struct.pack("<I", struct.unpack("<I", bytes(pkt[16:20]))[0] | 0x8)
-            sig = hmac.new(self.signing_key, bytes(pkt), hashlib.sha256).digest()[:16]
-            pkt[48:64] = sig
+            if self.dialect >= 0x0300:
+                pkt[48:64] = aes.cmac(self.signing_key, bytes(pkt))
+            else:
+                pkt[48:64] = hmac.new(self.signing_key, bytes(pkt), hashlib.sha256).digest()[:16]
+        if cmd in (NEGOTIATE, SESSION_SETUP):
+            self.preauth = hashlib.sha512(self.preauth + bytes(pkt)).digest()
         self.sock.sendall(_nb(bytes(pkt)))
         while True:
             resp = _recv_nb(self.sock)
@@ -167,7 +173,20 @@ class SMB2:
             status = struct.unpack("<I", resp[8:12])[0]
             if status == STATUS_PENDING:
                 continue
+            if cmd == NEGOTIATE or (cmd == SESSION_SETUP and status == STATUS_MORE_PROCESSING):
+                self.preauth = hashlib.sha512(self.preauth + resp).digest()
             return status, resp[:64], resp[64:]
+
+    def _derive_signing_key(self, session_key: bytes) -> bytes:
+        """SMB 2.x signs with the session key; 3.0 / 3.0.2 / 3.1.1 derive an AES-CMAC key (SP800-108 counter KDF)."""
+        if self.dialect < 0x0300:
+            return session_key
+        if self.dialect == 0x0311:
+            label, context = b"SMBSigningKey\x00", self.preauth
+        else:
+            label, context = b"SMB2AESCMAC\x00", b"SmbSign\x00"
+        data = struct.pack(">I", 1) + label + b"\x00" + context + struct.pack(">I", 128)
+        return hmac.new(session_key, data, hashlib.sha256).digest()[:16]
 
     # -- negotiate --------------------------------------------------------------
 
@@ -213,7 +232,7 @@ class SMB2:
             raise SMBError(status, "session setup")
         self.session_flags = struct.unpack("<H", rb[2:4])[0]
         if user and not (self.session_flags & (SESSION_IS_GUEST | SESSION_IS_NULL)):
-            self.signing_key = key
+            self.signing_key = self._derive_signing_key(key)
         return self.session_flags
 
     def challenge_only(self) -> ntlm.Challenge:
@@ -256,6 +275,35 @@ class SMB2:
         if status != STATUS_SUCCESS:
             raise SMBError(status, "open pipe " + name)
         return rb[64:80]
+
+    def maximal_access(self, tree_id: int, path: str = "") -> int:
+        """Effective access mask (share ACL and NTFS ACL combined) on a directory, via a CREATE with the
+        SMB2_CREATE_QUERY_MAXIMAL_ACCESS ('MxAc') context. Opens with FILE_READ_ATTRIBUTES only."""
+        nm = path.encode("utf-16-le")
+        ctx = struct.pack("<IHHHHI", 0, 16, 4, 0, 0, 0) + b"MxAc" + b"\x00" * 4
+        pad = (8 - len(nm) % 8) % 8
+        ctx_off = 120 + len(nm) + pad
+        body = struct.pack("<HBBIQQIIIIIHHII", 57, 0, 0, 2, 0, 0, 0x00100080, 0, 7, 1, 1, 120, len(nm), ctx_off, len(ctx))
+        body += nm + b"\x00" * pad + ctx
+        status, hdr, rb = self._send(CREATE, body, tree_id)
+        if status != STATUS_SUCCESS:
+            raise SMBError(status, "open " + (path or "share root"))
+        fid = rb[64:80]
+        try:
+            coff, clen = struct.unpack("<II", rb[80:88])
+            data = (hdr + rb)[coff:coff + clen]
+            while data:
+                nxt, noff, nlen, _, doff, dlen = struct.unpack("<IHHHHI", data[:16])
+                if data[noff:noff + nlen] == b"MxAc" and dlen >= 8:
+                    qstatus, mask = struct.unpack("<II", data[doff:doff + 8])
+                    if qstatus == STATUS_SUCCESS:
+                        return mask
+                if not nxt:
+                    break
+                data = data[nxt:]
+            raise SMBError(STATUS_NOT_SUPPORTED, "maximal access not returned")
+        finally:
+            self.close_file(tree_id, fid)
 
     def close_file(self, tree_id: int, fid: bytes) -> None:
         try:
