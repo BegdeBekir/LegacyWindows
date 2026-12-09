@@ -73,3 +73,23 @@ def nbstat(host: str, timeout: float = 2.0, port: int = 137) -> Optional[dict]:
         return None
     finally:
         s.close()
+
+
+def encode_name(name: str, suffix: int = 0x20) -> bytes:
+    """First-level encoding (RFC 1001): 15 characters padded with spaces + suffix, each nibble + 'A'. Returns the 32 bytes."""
+    raw = name.upper()[:15].ljust(15).encode("latin-1") + bytes([suffix])
+    return bytes(b for c in raw for b in (0x41 + (c >> 4), 0x41 + (c & 0x0F)))
+
+
+def decode_name(label: str) -> tuple[str, int]:
+    """Inverse of encode_name for a 32-character label: (name, suffix). Raises ValueError on anything else."""
+    if len(label) != 32 or any(not ("A" <= ch <= "P") for ch in label.upper()):
+        raise ValueError("not an encoded NetBIOS name")
+    b = bytes(((ord(label[i].upper()) - 0x41) << 4) | (ord(label[i + 1].upper()) - 0x41) for i in range(0, 32, 2))
+    return b[:15].decode("latin-1").rstrip(" \x00"), b[15]
+
+
+def name_query(name: str, suffix: int = 0x20, tid: Optional[int] = None, broadcast: bool = True) -> bytes:
+    tid = tid if tid is not None else int.from_bytes(os.urandom(2), "big")
+    flags = 0x0110 if broadcast else 0x0100
+    return struct.pack(">HHHHHH", tid, flags, 1, 0, 0, 0) + bytes([32]) + encode_name(name, suffix) + bytes([0]) + struct.pack(">HH", 0x20, 1)
