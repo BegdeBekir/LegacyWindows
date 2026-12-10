@@ -4,6 +4,10 @@
 
 **Find end-of-life Windows hosts, SMBv1 and MS17-010 without credentials — from the NTLM handshake over SMB, RDP and WinRM.**
 
+![LegacyWindows — a real run](docs/demo.svg)
+
+<sub>A real run, recorded for this README — where it ran is in the window title and under [Tested against](#tested-against).</sub>
+
 Old Windows servers are the most common critical finding of an internal test. LegacyWindows finds them without an account:
 every Windows host puts its exact build number (for example `6.1.7601` = Windows 7 / Server 2008 R2 SP1) into the NTLM
 challenge it sends *before* authentication. The tool reads that build over SMB, RDP (NLA) or WinRM/HTTP, maps it to the
